@@ -1,0 +1,55 @@
+
+1. Добавить в Docker compose yaml:
+    - router
+    - config server
+    - второй инстанс mongoDB в качестве шарда
+    - объединить все компоненты одной сетью
+    - добавить тома для config server и второго шарда
+2. Настроить сервер конфигурации:
+    docker exec -it configSrv mongosh --port 27017
+    > rs.initiate(
+    {
+        _id : "config_server",
+        configsvr: true,
+        members: [
+        { _id : 0, host : "configSrv:27017" }
+        ]
+    }
+    );
+    > exit(); 
+3. Настроить первый шард:
+    docker exec -it mongodb1 mongosh --port 27018
+
+    > rs.initiate(
+        {
+        _id : "mongodb1",
+        members: [
+            { _id : 0, host : "mongodb1:27018" }
+        ]
+        }
+    );
+    > exit();
+4. Настроить второй шард:
+    docker exec -it mongodb2 mongosh --port 27019
+
+    > rs.initiate(
+        {
+        _id : "mongodb2",
+        members: [
+            { _id : 1, host : "mongodb2:27019" }
+        ]
+        }
+    );
+    > exit(); 
+5. Настроить роутер, создать и наполнить БД:
+    docker exec -it mongos_router mongosh --port 27020
+
+    > sh.addShard( "mongodb1/mongodb1:27018");
+    > sh.addShard( "mongodb2/mongodb2:27019");
+
+    > sh.enableSharding("somedb");
+    > sh.shardCollection("somedb.helloDoc", { "name" : "hashed" } )
+
+    > use somedb
+    > for(var i = 0; i < 1000; i++) db.helloDoc.insertOne({age:i, name:"ly"+i})
+    > exit(); 
